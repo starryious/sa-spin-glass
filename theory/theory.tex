@@ -1,0 +1,427 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{CJKutf8}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.6em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\renewcommand{\qedsymbol}{$\blacksquare$}
+\numberwithin{equation}{section}
+\emergencystretch=3em
+
+\newcommand{\cS}{\mathcal S}
+\newcommand{\Sst}{\cS_*}
+\newcommand{\Sc}{\cS\setminus\Sst}
+\newcommand{\hS}{\hat{\cS}}
+\newcommand{\nv}{\textsuperscript{\textcolor{gray}{[nv]}}}
+\newcommand{\TV}[1]{\lVert #1\rVert}
+\newcommand{\dd}{\mathrm d}
+
+\title{Simulated annealing and simulated tempering\\on the Sherrington--Kirkpatrick spin glass\\[4pt]\large Theory}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{CJK*}{UTF8}{gbsn}
+\noindent\textbf{中文摘要.}\;
+本笔记是项目的理论部分,独立成文。应用问题为 Sherrington--Kirkpatrick (SK) 自旋玻璃的基态(Chang 讲义 §2.5 的例子是旅行商问题)。主要内容:
+(1) Gibbs 测度族的性质,包括 Chang Fact (2.18)(习题 [2.16])带速率的证明,以及 Chang Lemma (2.33)(留作练习)的证明与加强:每个非最优态的 Gibbs 概率作为 $1/T$ 的函数是单峰的;
+(2) Chang 主定理 (2.23) 在 SK 超立方体上的完整证明($r=N$),并利用 $\sigma\mapsto-\sigma$ 的商链把充分常数从 $NL$ 改进为 $\lfloor N/2\rfloor L$;
+(3) 初等不等式 $d^*\leqslant\lfloor N/4\rfloor L$,说明 Chang 型常数至少是 Hajek 临界深度的 2--4 倍,Hajek 定理与 Catoni 的有限时间理论作为引用结果给出;
+(4) 常温与 simulated tempering 下命中时间的几何尾界,这是"历史最优判据下无需降温"的理论依据;
+(5) 多线性松弛无间隙,且其在 $[-1,1]^N$ 上的局部极小几乎必然恰为离散问题的 1-翻转局部极小,由此解释不带权重衰减的一阶方法(SGD/Nesterov/Adam)为何只相当于一次随机下降;权重衰减则对应平均场熵温度。
+\end{CJK*}
+
+\medskip
+\noindent\textbf{Conventions and sources.} Notation follows the user's probability charter: $\mathbb N=\{1,2,\dots\}$, $\mathbb Z_+=\{0,1,\dots\}$, $\mathbf 1_A$, $\mathbb E[\,\cdot\,]$, $\text{var}(\cdot)$, $\mathbb P_X$ for the law of $X$, $\mathbb P_x$ for a Markov chain started at $x$, $\varOmega$, $\leqslant$, ${}^{\top}$, $\mathcal N_1(0,1)$. Two notations are taken from Chang's notes and used locally: $\TV{\mu-\nu}=\sup_{A}|\mu(A)-\nu(A)|=\frac12\sum_s|\mu(s)-\nu(s)|$ (total variation, Chang §2.5.2) and Dobrushin's ergodic coefficient $\delta(P)$ (Chang §2.6.1). Statements attributed to Chang (J.~Chang, \emph{Stochastic Processes}, lecture notes, Yale, version of February 2, 2007; part of the core library) were checked against the PDF of the notes. Elementary Markov chain facts (Markov property, tower property) are cited to Le Gall, \emph{Measure Theory, Probability, and Stochastic Processes} (GTM~295), Ch.~13, from memory. Results from outside the core library (Hajek, Catoni, Parisi--Talagrand, Marinari--Parisi, Liang--Liu--Carroll, Kingma--Ba, Loshchilov--Hutter, Lee et al.) are quoted, not re-derived. Every item that could not be checked against the local library in this session is marked \nv{} (\emph{not verified against the local library}).
+
+\tableofcontents
+
+%======================================================================
+\section{The model}
+\begin{definition}[SK Hamiltonian]
+Let $N\in\mathbb N$, $N\geqslant3$, and $\cS=\{-1,1\}^N$. Let $(g_{ij})_{1\leqslant i<j\leqslant N}$ be i.i.d.\ with law $\mathcal N_1(0,1)$ on a probability space $(\varOmega',\mathcal F',\mathbb P')$, and put $g_{ji}=g_{ij}$, $J_{ij}=g_{ij}/\sqrt N$ for $i\neq j$, $J_{ii}=0$. The Hamiltonian is
+\[
+H(\sigma)=-\frac1{\sqrt N}\sum_{1\leqslant i<j\leqslant N}g_{ij}\sigma_i\sigma_j=-\tfrac12\,\sigma{}^{\top}J\sigma,\qquad\sigma\in\cS .
+\]
+For $\sigma\in\cS$ and $i\in\{1,\dots,N\}$, $\sigma^i$ denotes $\sigma$ with coordinate $i$ flipped, and $h_i(\sigma)=\sum_jJ_{ij}\sigma_j$ is the local field. Since $h_i(\sigma)$ does not involve $\sigma_i$,
+\begin{equation}\label{eq:flip}
+H(\sigma^i)-H(\sigma)=2\sigma_ih_i(\sigma).
+\end{equation}
+\end{definition}
+
+The ground-state energy per spin converges: $\lim_{N\to\infty}N^{-1}\min_{\cS}H=-P_*\approx-0.7632$ $\mathbb P'$-a.s., with $P_*$ given by the Parisi formula (Talagrand 2006; Panchenko 2013; numerical value Crisanti--Rizzo 2002)\nv.
+
+\begin{lemma}[Genericity]\label{lem:generic}
+$\mathbb P'$-a.s.: (a) $H(\sigma)\neq H(\tau)$ for all $\sigma,\tau\in\cS$ with $\tau\notin\{\sigma,-\sigma\}$; (b) $h_i(\sigma)\neq0$ for all $\sigma\in\cS$ and all $i$; (c) $J_{ij}\neq0$ for all $i\neq j$.
+\end{lemma}
+\begin{proof}
+Each of the finitely many quantities $H(\sigma)-H(\tau)$, $h_i(\sigma)$, $J_{ij}$ is a linear combination $\sum_{k<l}c_{kl}g_{kl}$ of the independent $\mathcal N_1(0,1)$ variables, hence has law $\mathcal N_1(0,\sum c_{kl}^2)$. It suffices that the coefficients are not all $0$: then the law has a density and the probability of the value $0$ is $0$, and a finite union of null sets is null.
+(a) $c_{kl}=-N^{-1/2}(\sigma_k\sigma_l-\tau_k\tau_l)$; all vanish iff $\sigma\sigma{}^{\top}=\tau\tau{}^{\top}$ (diagonals are $1$), i.e.\ iff $\tau=\pm\sigma$.
+(b) $h_i(\sigma)=N^{-1/2}\sum_{j\neq i}g_{ij}\sigma_j$ has coefficients $\pm N^{-1/2}\neq0$.
+(c) is immediate.
+\end{proof}
+
+\noindent\textbf{Standing assumption.} From now on the couplings are fixed in the event of full $\mathbb P'$-probability of Lemma~\ref{lem:generic} (\emph{quenched} setting): $H$ is a deterministic function on $\cS$. Put $h_*=\min H$ and $\Sst=\{H=h_*\}$; by (a), $\Sst=\{\sigma_*,-\sigma_*\}$ for some $\sigma_*$, since $H(-\sigma)=H(\sigma)$. Put
+\[
+\Delta=\min_{\sigma\notin\Sst}H(\sigma)-h_*>0,\qquad L=\max_{\sigma,i}|H(\sigma^i)-H(\sigma)|=\max_{\sigma,i}2|h_i(\sigma)|.
+\]
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:定义 SK 哈密顿量与单点翻转公式 \eqref{eq:flip}。引理 \ref{lem:generic}:几乎必然地,能量在 $\sigma\mapsto-\sigma$ 之外两两不同,局部场与耦合均不为零;此后固定耦合(淬火设定),基态集恰为一对 $\{\sigma_*,-\sigma_*\}$。\end{CJK*}
+
+%======================================================================
+\section{The annealing chain and its Gibbs measures}
+\begin{definition}[Chang §2.5.1, (2.16), (2.19)]
+For $T>0$ let $\alpha_T(\sigma)=e^{-H(\sigma)/T}/Z(T)$, $Z(T)=\sum_{\sigma}e^{-H(\sigma)/T}$ (Chang's degree weight $d(\cdot)\equiv N$ cancels), and let $A_T$ be the Metropolis kernel
+\[
+A_T(\sigma,\sigma^i)=\tfrac1N\,e^{-(H(\sigma^i)-H(\sigma))^+/T},\qquad A_T(\sigma,\sigma)=1-\sum_{i=1}^NA_T(\sigma,\sigma^i),
+\]
+and $A_T(\sigma,\tau)=0$ otherwise. Given a schedule $(T_n)_{n\in\mathbb Z_+}$ of positive numbers, the \emph{annealing chain} $(X_n)_{n\in\mathbb Z_+}$ is a time-inhomogeneous Markov chain on a probability space $(\varOmega,\mathcal F,\mathbb P)$ with $\mathbb P(X_{n+1}=\tau\,|\,X_n=\sigma)=A_{T_n}(\sigma,\tau)$. With Chang's notation (2.24), $P^{(m,n)}=\prod_{k=m}^{n-1}A_{T_k}$, and $\nu_n=\mathbb P_{X_n}$ satisfies $\nu_n=\nu_0P^{(0,n)}$ (Chang (2.21)). We write $\mathbb P_\sigma$ when $X_0=\sigma$, and $\alpha_*=\mathbf 1_{\Sst}/|\Sst|$.
+\end{definition}
+
+\begin{proposition}[Reversibility]\label{prop:rev}
+For every $T>0$, $\alpha_T(\sigma)A_T(\sigma,\tau)=\alpha_T(\tau)A_T(\tau,\sigma)$ for all $\sigma,\tau$; in particular $\alpha_TA_T=\alpha_T$.
+\end{proposition}
+\begin{proof}
+For $\tau=\sigma^i$, since $a+(b-a)^+=a\vee b$,
+$Z(T)\,\alpha_T(\sigma)A_T(\sigma,\tau)=\frac1Ne^{-(H(\sigma)\vee H(\tau))/T}$, which is symmetric in $(\sigma,\tau)$. In all other cases with $\tau\ne\sigma$ both sides vanish. Summing over $\sigma$ gives stationarity. This is Chang (2.13) for the choice $f=e^{-H/T}$.
+\end{proof}
+
+\begin{proposition}[Gibbs limit with a rate; Chang Fact (2.18), Exercise {[2.16]}]\label{prop:gibbs}
+For every $T>0$,
+\[
+\alpha_T(\Sc)\leqslant\Bigl(\frac{2^N}{|\Sst|}-1\Bigr)e^{-\Delta/T},\qquad\text{hence}\qquad\alpha_T(\sigma)\xrightarrow[T\downarrow0]{}\alpha_*(\sigma)\quad(\sigma\in\cS).
+\]
+\end{proposition}
+\begin{proof}
+\emph{Step 1.} For $\sigma\in\cS$ and $\sigma_\star\in\Sst$, $\alpha_T(\sigma)/\alpha_T(\sigma_\star)=e^{-(H(\sigma)-h_*)/T}\leqslant e^{-\Delta/T}$ whenever $\sigma\notin\Sst$, and $\alpha_T(\sigma_\star)=\alpha_T(\Sst)/|\Sst|$ since $\alpha_T$ is constant on $\Sst$.
+\emph{Step 2.} Hence
+$\alpha_T(\Sc)=\sum_\sigma\mathbf 1_{\Sc}(\sigma)\alpha_T(\sigma)\leqslant e^{-\Delta/T}\frac{\alpha_T(\Sst)}{|\Sst|}\sum_\sigma\mathbf 1_{\Sc}(\sigma)\leqslant\frac{2^N-|\Sst|}{|\Sst|}e^{-\Delta/T}$.
+\emph{Step 3.} So $\alpha_T(\Sst)\to1$, and by constancy on $\Sst$, $\alpha_T(\sigma)\to\mathbf 1_{\Sst}(\sigma)/|\Sst|$.
+\end{proof}
+
+The next result is Chang's Lemma (2.33), whose proof is left there as an exercise (``just differentiate away''). We prove a sharper form: each non-optimal state has a \emph{unimodal} Gibbs probability. Write $\beta=1/T$ and let $Y_\beta$ be an $\cS$-valued random variable with $\mathbb P_{Y_\beta}=\alpha_{1/\beta}$, so that $\mathbb E[H(Y_\beta)]=\sum_\sigma H(\sigma)\alpha_{1/\beta}(\sigma)$.
+
+\begin{proposition}[Monotonicity of the Gibbs family; Chang Lemma (2.33)]\label{prop:mono}
+On $(0,\infty)$:
+\begin{enumerate}[label=(\roman*)]
+\item $\dfrac{\dd}{\dd\beta}\log\alpha_{1/\beta}(\sigma)=\mathbb E[H(Y_\beta)]-H(\sigma)$ and $\dfrac{\dd}{\dd\beta}\log Z(1/\beta)=-\mathbb E[H(Y_\beta)]$;
+\item $\dfrac{\dd}{\dd\beta}\mathbb E[H(Y_\beta)]=-\text{var}(H(Y_\beta))<0$, and $\mathbb E[H(Y_\beta)]\downarrow h_*$ as $\beta\to\infty$;
+\item for $\sigma\in\Sst$, $\beta\mapsto\alpha_{1/\beta}(\sigma)$ is strictly increasing;
+\item for $\sigma\notin\Sst$, with $\beta_\sigma=\inf\{\beta>0:\mathbb E[H(Y_\beta)]<H(\sigma)\}\in[0,\infty)$, the map $\beta\mapsto\alpha_{1/\beta}(\sigma)$ is strictly increasing on $(0,\beta_\sigma]$ and strictly decreasing on $[\beta_\sigma,\infty)$.
+\end{enumerate}
+In Chang's terms: as the temperature decreases, $\alpha_T(\sigma)$ increases for $\sigma\in\Sst$, and for $\sigma\notin\Sst$ it decreases once $T\leqslant1/\beta_\sigma$.
+\end{proposition}
+\begin{proof}
+\emph{Step 1 (i).} $\log\alpha_{1/\beta}(\sigma)=-\beta H(\sigma)-\log Z(1/\beta)$ and $Z(1/\beta)=\sum_\tau e^{-\beta H(\tau)}$ is a finite sum of smooth functions, so $\frac{\dd}{\dd\beta}\log Z(1/\beta)=-\sum_\tau H(\tau)e^{-\beta H(\tau)}/Z(1/\beta)=-\mathbb E[H(Y_\beta)]$.
+\emph{Step 2 (ii).} Differentiating $\mathbb E[H(Y_\beta)]=\sum_\tau H(\tau)\alpha_{1/\beta}(\tau)$ with (i): $\frac{\dd}{\dd\beta}\mathbb E[H(Y_\beta)]=\sum_\tau H(\tau)\alpha_{1/\beta}(\tau)\bigl(\mathbb E[H(Y_\beta)]-H(\tau)\bigr)=-\text{var}(H(Y_\beta))$. The variance is positive because $H$ is not constant and $\alpha_{1/\beta}$ charges every state. The limit follows from Proposition~\ref{prop:gibbs}, since $\mathbb E[H(Y_\beta)]=\sum_\tau H(\tau)\alpha_{1/\beta}(\tau)\to\sum_\tau H(\tau)\alpha_*(\tau)=h_*$.
+\emph{Step 3 (iii).} For $\sigma\in\Sst$, $\mathbb E[H(Y_\beta)]-h_*=\sum_\tau(H(\tau)-h_*)\alpha_{1/\beta}(\tau)>0$, so the derivative in (i) is positive.
+\emph{Step 4 (iv).} For $\sigma\notin\Sst$, $\beta\mapsto\mathbb E[H(Y_\beta)]-H(\sigma)$ is strictly decreasing by (ii), and tends to $h_*-H(\sigma)<0$; hence it is positive on $(0,\beta_\sigma)$ and negative on $(\beta_\sigma,\infty)$ (the set $\{\beta:\mathbb E[H(Y_\beta)]<H(\sigma)\}$ is a non-empty half-line), and (i) gives the claim.
+\end{proof}
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:Metropolis 核关于 Gibbs 测度可逆(命题 \ref{prop:rev});$\alpha_T$ 以 $e^{-\Delta/T}$ 的速率收敛到 $\Sst$ 上的均匀分布(命题 \ref{prop:gibbs},即 Chang 习题 [2.16]);命题 \ref{prop:mono} 证明并加强了 Chang Lemma (2.33):$\log Z$ 关于 $\beta$ 的导数为 $-\mathbb E[H]$,二阶导为方差,因此每个非最优态的 Gibbs 概率关于 $\beta$ 单峰。\end{CJK*}
+
+%======================================================================
+\section{Symmetry and exact computability}
+Let $\iota(\sigma)=-\sigma$, $\hS=\cS/\iota$ with classes $[\sigma]=\{\sigma,-\sigma\}$, and $\hat H([\sigma])=H(\sigma)$.
+
+\begin{lemma}[Quotient graph]\label{lem:quotient}
+Join $[\sigma]$ and $[\sigma^i]$ by an edge ($1\leqslant i\leqslant N$). Then:
+(a) every class has exactly $N$ distinct neighbours, all different from itself;
+(b) the graph distance is $\hat\rho([\sigma],[\tau])=\min\{\rho(\sigma,\tau),N-\rho(\sigma,\tau)\}$, $\rho$ the Hamming distance; every class has eccentricity $\lfloor N/2\rfloor$;
+(c) the kernel $\hat A_T([\sigma],[\tau])=A_T(\sigma,[\tau])$ is the Metropolis kernel (Chang (2.19)) of $\hat H$ on this graph.
+\end{lemma}
+\begin{proof}
+(a) $[\sigma^i]=[\sigma^j]$ iff $\sigma^i=\pm\sigma^j$. $\sigma^i=\sigma^j$ iff $i=j$, and $\rho(\sigma^i,-\sigma^j)=N-\rho(\sigma^i,\sigma^j)\geqslant N-2\geqslant1$. Likewise $\rho(\sigma^i,\sigma)=1$ and $\rho(\sigma^i,-\sigma)=N-1\geqslant2$, so $[\sigma^i]\neq[\sigma]$.
+(b) A path $[\sigma]=c_0,c_1,\dots,c_\ell=[\tau]$ lifts to a path $\sigma=x_0,x_1,\dots,x_\ell$ in the hypercube with $x_t\in c_t$: if $c_{t+1}=[y^i]$ with $y\in c_t$, then also $c_{t+1}=[x_t^i]$, because $(-y)^i=-(y^i)$; put $x_{t+1}=x_t^i$. Hence $\ell\geqslant\min\{\rho(\sigma,\tau),\rho(\sigma,-\tau)\}=\min\{\rho,N-\rho\}$, and projecting a geodesic of the hypercube gives equality. Choosing $\tau$ with $\rho(\sigma,\tau)=\lfloor N/2\rfloor$ gives the eccentricity.
+(c) By (a), $A_T(\sigma,[\sigma^i])=A_T(\sigma,\sigma^i)=\frac1Ne^{-(\hat H([\sigma^i])-\hat H([\sigma]))^+/T}$, and it does not depend on the representative because $\iota$ is a graph automorphism preserving $H$.
+\end{proof}
+
+\begin{lemma}[Lumpability]\label{lem:lump}
+$([X_n])_{n\in\mathbb Z_+}$ is a time-inhomogeneous Markov chain on $\hS$ with kernels $\hat A_{T_n}$.
+\end{lemma}
+\begin{proof}
+\emph{Step 1.} $A_T(-\sigma,-\tau)=A_T(\sigma,\tau)$ by Lemma~\ref{lem:quotient}(c), so $A_T(-\sigma,[\tau])=A_T(\sigma,[\tau])$.
+\emph{Step 2 (Dynkin's criterion).} Let $\mathcal F^X_n$ be the sub-$\sigma$-field of $\mathcal F$ generated by $X_0,\dots,X_n$ and $\mathcal G_n\subset\mathcal F^X_n$ the one generated by $[X_0],\dots,[X_n]$. By the Markov property (Le Gall 295, Ch.~13\nv) and Step~1,
+$\mathbb P([X_{n+1}]=[\tau]\,|\,\mathcal F^X_n)=A_{T_n}(X_n,[\tau])=\hat A_{T_n}([X_n],[\tau])$ a.s., which is $\mathcal G_n$-measurable. Conditioning on $\mathcal G_n$ (tower property) gives $\mathbb P([X_{n+1}]=[\tau]\,|\,\mathcal G_n)=\hat A_{T_n}([X_n],[\tau])$ a.s.
+\end{proof}
+
+By Lemma~\ref{lem:generic}, $\hat H$ is injective on $\hS$ and $\hS_*=\{[\sigma_*]\}$. Both criteria used to judge an optimiser are linear functionals of products of matrices, which is what makes them computable exactly for moderate $N$.
+
+\begin{lemma}[Final state and killed chain]\label{lem:killed}
+Let $\tau_{\Sst}=\inf\{n\in\mathbb Z_+:X_n\in\Sst\}$, $Q_k(\sigma,\tau)=A_{T_k}(\sigma,\tau)\mathbf 1_{\Sc}(\tau)$ and $\bar\nu_0=\nu_0\mathbf 1_{\Sc}$. Then
+\[
+\mathbb P(X_n\notin\Sst)=\nu_0P^{(0,n)}\mathbf 1_{\Sc},\qquad\mathbb P(\tau_{\Sst}>n)=\bar\nu_0Q_0Q_1\cdots Q_{n-1}\mathbf 1 .
+\]
+\end{lemma}
+\begin{proof}
+The first identity is $\nu_n=\nu_0P^{(0,n)}$. For the second, $\{\tau_{\Sst}>n\}=\bigcap_{k=0}^n\{X_k\notin\Sst\}$, so $\mathbb P(\tau_{\Sst}>n)=\mathbb E[\prod_{k=0}^n\mathbf 1_{\Sc}(X_k)]$, and the Markov property expands it as $\sum_{x_0,\dots,x_n}\nu_0(x_0)\mathbf 1_{\Sc}(x_0)\prod_{k=0}^{n-1}A_{T_k}(x_k,x_{k+1})\mathbf 1_{\Sc}(x_{k+1})$.
+\end{proof}
+
+\begin{proposition}[Exact gradient with respect to the schedule]\label{prop:grad}
+Let $f(T_0,\dots,T_{n-1})=\mu_0P_0\cdots P_{n-1}v$, where each $P_k$ is $A_{T_k}$ or each is $Q_k$. Put $\mu_k=\mu_0P_0\cdots P_{k-1}$ and $v_{k}=P_{k}\cdots P_{n-1}v$, $v_n=v$. Then
+\[
+\frac{\partial f}{\partial T_k}=\frac1{T_k^2}\sum_\sigma\mu_k(\sigma)\sum_{i=1}^NA_{T_k}(\sigma,\sigma^i)\,\bigl(H(\sigma^i)-H(\sigma)\bigr)^+\bigl(\tilde v_{k+1}(\sigma^i)-\tilde v_{k+1}(\sigma)\bigr),
+\]
+with $\tilde v_{k+1}=v_{k+1}$ in the first case and $\tilde v_{k+1}=\mathbf 1_{\Sc}v_{k+1}$ in the second.
+\end{proposition}
+\begin{proof}
+$f$ is multilinear in $(P_0,\dots,P_{n-1})$, so $\partial f/\partial T_k=\mu_k(\partial_{T}P_k)v_{k+1}$. Off the diagonal $\partial_TA_T(\sigma,\sigma^i)=A_T(\sigma,\sigma^i)(H(\sigma^i)-H(\sigma))^+/T^2$. Rows sum to $1$, so $\partial_TA_T(\sigma,\sigma)=-\sum_i\partial_TA_T(\sigma,\sigma^i)$; collecting terms gives the differences $\tilde v(\sigma^i)-\tilde v(\sigma)$. The factor $\mathbf 1_{\Sc}$ in $Q_k$ does not depend on $T_k$.
+\end{proof}
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:$\sigma\mapsto-\sigma$ 的商图是 $N$-正则图,直径为 $\lfloor N/2\rfloor$,商链仍是 Metropolis 链(引理 \ref{lem:quotient}, \ref{lem:lump})。终态失败概率与命中时间尾概率都是矩阵乘积的线性泛函(引理 \ref{lem:killed}),对每级温度的梯度可用前向--后向(伴随)递推精确计算(命题 \ref{prop:grad})。\end{CJK*}
+
+%======================================================================
+\section{Chang's Main Theorem on the hypercube}
+We recall from Chang §2.6 (checked against the notes): $\delta(P)=\sup_{i,j}\TV{P(i,\cdot)-P(j,\cdot)}$ (§2.6.1); $\delta(PQ)\leqslant\delta(P)\delta(Q)$ (Lemma 2.27); the chain is \emph{weakly ergodic} if $\lim_n\sup_{i,j}\TV{P^{(m,n)}(i,\cdot)-P^{(m,n)}(j,\cdot)}=0$ for all $m$ (Def.~2.26), and \emph{strongly ergodic} if there is a law $\pi^*$ with $\lim_n\sup_i\TV{P^{(m,n)}(i,\cdot)-\pi^*}=0$ for all $m$ (Def.~2.25).
+\begin{itemize}
+\item \textbf{Chang (2.28).} If $n_0<n_1<\cdots$ and $\sum_k[1-\delta(P^{(n_k,n_{k+1})})]=\infty$, the chain is weakly ergodic.
+\item \textbf{Chang (2.29).} If the chain is weakly ergodic, $\pi_n$ is stationary for $P_n$ for every $n$ and $\sum_n\TV{\pi_n-\pi_{n+1}}<\infty$, then it is strongly ergodic with $\pi^*=\lim_n\pi_n$.
+\end{itemize}
+
+\begin{lemma}[Chang, Exercise {[2.19]}]\label{lem:column}
+If a stochastic matrix $P$ has a column $k_0$ with $P(i,k_0)\geqslant a$ for all $i$, then $\delta(P)\leqslant1-a$.
+\end{lemma}
+\begin{proof}
+For rows $i,j$: $\sum_k(P(i,k)-P(j,k))^+=\sum_k\bigl(P(i,k)-P(i,k)\wedge P(j,k)\bigr)=1-\sum_kP(i,k)\wedge P(j,k)\leqslant1-P(i,k_0)\wedge P(j,k_0)\leqslant1-a$.
+\end{proof}
+
+\begin{theorem}[Chang, Theorem (2.23), on the SK hypercube]\label{thm:chang}
+Let $(T_n)$ satisfy (i) $T_{n+1}\leqslant T_n$, (ii) $T_n\to0$, (iii) $\sum_{k\in\mathbb N}\exp(-NL/T_{kN-1})=\infty$. Then the annealing chain is strongly ergodic with limit $\alpha_*$; in particular $\TV{\mathbb P_\sigma(X_n\in\cdot\,)-\alpha_*}\to0$ for every $\sigma\in\cS$.
+\end{theorem}
+On the hypercube Chang's constants are $r=N$ (every vertex has eccentricity $N$, the Hamming distance to its antipode) and $D=\max d(\cdot)=N$. Hypothesis (i) is relaxed from Chang's strict monotonicity to monotonicity.
+\begin{proof}
+\emph{Step 1 (a column bounded below over each block).} Let $\Delta_1=\min_i(H(\sigma_*^i)-h_*)$; $\Delta_1>0$ because $\sigma_*^i\notin\Sst$ for $N\geqslant3$. By (ii) choose $n_0$ with $T_n\leqslant\Delta_1/\log2$ for $n\geqslant n_0$. Fix $m\geqslant n_0+N$ and $\sigma\in\cS$, and let $\sigma=x_0,x_1,\dots,x_\ell=\sigma_*$ be a path of length $\ell=\rho(\sigma,\sigma_*)\leqslant N$. By the Markov property, $P^{(m-N,m)}(\sigma,\sigma_*)$ is at least the probability of following the path during the first $\ell$ steps of the block and then staying at $\sigma_*$:
+\[
+P^{(m-N,m)}(\sigma,\sigma_*)\geqslant\prod_{t=0}^{\ell-1}A_{T_{m-N+t}}(x_t,x_{t+1})\prod_{s=m-N+\ell}^{m-1}A_{T_s}(\sigma_*,\sigma_*).
+\]
+Each move factor is $\geqslant N^{-1}e^{-L/T_{m-N+t}}\geqslant N^{-1}e^{-L/T_{m-1}}$ by (i). Each holding factor is $1-N^{-1}\sum_ie^{-(H(\sigma_*^i)-h_*)/T_s}\geqslant1-e^{-\Delta_1/T_s}\geqslant\frac12\geqslant N^{-1}e^{-L/T_{m-1}}$. Hence $P^{(m-N,m)}(\sigma,\sigma_*)\geqslant N^{-N}e^{-NL/T_{m-1}}$ for every $\sigma$.
+
+\emph{Step 2 (weak ergodicity).} With $m=kN$, Lemma~\ref{lem:column} gives $1-\delta(P^{(kN-N,kN)})\geqslant N^{-N}e^{-NL/T_{kN-1}}$ for $k\geqslant k_0$, and the series diverges by (iii). Chang (2.28) with $n_k=kN$ gives weak ergodicity.
+
+\emph{Step 3 (strong ergodicity).} $\pi_n=\alpha_{T_n}$ is stationary for $A_{T_n}$ (Proposition~\ref{prop:rev}). Let $\bar\beta=\max_{\sigma\notin\Sst}\beta_\sigma<\infty$ (Proposition~\ref{prop:mono}(iv)) and choose $n_1$ with $1/T_n\geqslant\bar\beta$ for $n\geqslant n_1$. For $n\geqslant n_1$, since $1/T_{n+1}\geqslant1/T_n\geqslant\bar\beta$, Proposition~\ref{prop:mono} gives $\pi_{n+1}(\sigma)\geqslant\pi_n(\sigma)$ on $\Sst$ and $\pi_{n+1}(\sigma)\leqslant\pi_n(\sigma)$ off $\Sst$. Therefore
+\[
+\sum_{n\geqslant n_1}\TV{\pi_{n+1}-\pi_n}=\sum_{n\geqslant n_1}\sum_\sigma(\pi_{n+1}(\sigma)-\pi_n(\sigma))^+=\sum_{n\geqslant n_1}\bigl(\pi_{n+1}(\Sst)-\pi_n(\Sst)\bigr)\leqslant1,
+\]
+a telescoping sum. Chang (2.29) gives strong ergodicity with $\pi^*=\lim_n\alpha_{T_n}=\alpha_*$ (Proposition~\ref{prop:gibbs}).
+
+\emph{Step 4.} Strong ergodicity with $m=0$ is the last claim, since $\mathbb P_\sigma(X_n\in\cdot\,)=P^{(0,n)}(\sigma,\cdot)$.
+\end{proof}
+
+\begin{corollary}[Logarithmic schedules]\label{cor:changlog}
+For $T_n=\gamma/\log(n+2)$, condition (iii) reads $\sum_k(kN+1)^{-NL/\gamma}=\infty$, i.e.\ $\gamma\geqslant NL$.
+\end{corollary}
+
+\begin{corollary}[A halved constant via the quotient chain]\label{cor:halved}
+Let $m=\lfloor N/2\rfloor$. If (i), (ii) hold and $\sum_{k\in\mathbb N}\exp(-mL/T_{km-1})=\infty$, then $\mathbb P_\sigma(X_n\in\Sst)\to1$ for every $\sigma$. In particular $T_n=\gamma/\log(n+2)$ with $\gamma\geqslant\lfloor N/2\rfloor L$ suffices.
+\end{corollary}
+\begin{proof}
+By Lemmas~\ref{lem:quotient} and~\ref{lem:lump}, $([X_n])$ is the Metropolis annealing chain of $\hat H$ on an $N$-regular graph in which every class is within distance $m$ of $[\sigma_*]$, with the same increments bound $L$ and the same $\Delta_1$. Steps 1--4 of the proof of Theorem~\ref{thm:chang} apply verbatim with block length $m$ in place of $N$ and the column $[\sigma_*]$; the paths of Step~1 have length $\leqslant m$, and Lemma~\ref{lem:quotient}(a) gives $\hat A_T([\sigma_*],[\sigma_*])\geqslant1-e^{-\Delta_1/T}$. The limit law is $\delta_{[\sigma_*]}$, and $\{[X_n]=[\sigma_*]\}=\{X_n\in\Sst\}$.
+\end{proof}
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:按 Chang §2.6--2.7 的路线(Dobrushin 系数、命题 (2.28)(2.29)),在 SK 超立方体上完整证明主定理 \ref{thm:chang}:$r=D=N$,每个长为 $N$ 的时间块内都有一列(基态 $\sigma_*$)被 $N^{-N}e^{-NL/T}$ 下界控制,由此得弱遍历;再用命题 \ref{prop:mono} 的单调性使 $\sum\TV{\pi_{n+1}-\pi_n}$ 伸缩求和,得强遍历。顺带证明了 Chang 习题 [2.19]。推论 \ref{cor:halved}:在商链上重做同一论证,充分常数从 $NL$ 减半为 $\lfloor N/2\rfloor L$。\end{CJK*}
+
+%======================================================================
+\section{Hajek's critical depth, Catoni's difficulty, and how far apart the constants are}
+\begin{definition}
+A state $y$ is \emph{reachable at height $h$} from $x$ if there is a path $x=x_0,\dots,x_p=y$ with $H(x_l)\leqslant h$ for all $l$. A state $x$ is a \emph{local minimum} if $H(x^i)>H(x)$ for all $i$. The \emph{depth} of a local minimum $x\notin\Sst$ is
+\[
+\mathrm{dep}(x)=\min\{h-H(x):\ \exists\,y,\ H(y)<H(x),\ y\text{ reachable at height }h\text{ from }x\},
+\]
+(a minimum over finitely many candidate values $h\in H(\cS)$), with $\mathrm{dep}=0$ for states that are not local minima. Hajek's \emph{critical depth} is $d^*=\max_{x\notin\Sst}\mathrm{dep}(x)$, and Catoni's \emph{difficulty} is $D=\max_{x\notin\Sst}\mathrm{dep}(x)/(H(x)-h_*)$.
+\end{definition}
+
+\begin{proposition}[An elementary upper bound on $d^*$]\label{prop:dstarbound}
+$d^*\leqslant\lfloor N/4\rfloor\,L$. Consequently Chang's constant satisfies $NL\geqslant4d^*$, and the halved constant of Corollary~\ref{cor:halved} satisfies $\lfloor N/2\rfloor L\geqslant2d^*$.
+\end{proposition}
+\begin{proof}
+Let $x\notin\Sst$ be a local minimum. One of $\pm\sigma_*$ is at Hamming distance $\ell\leqslant\lfloor N/2\rfloor$ from $x$; let $x=x_0,\dots,x_\ell$ be a path to it obtained by flipping the differing coordinates. Every step changes $H$ by at most $L$, so for $0\leqslant t\leqslant\ell$,
+\[
+H(x_t)\leqslant H(x)+tL\qquad\text{and}\qquad H(x_t)\leqslant h_*+(\ell-t)L<H(x)+(\ell-t)L .
+\]
+Hence $\max_tH(x_t)\leqslant H(x)+L\max_t(t\wedge(\ell-t))=H(x)+\lfloor\ell/2\rfloor L$, and the endpoint satisfies $h_*<H(x)$. So $\mathrm{dep}(x)\leqslant\lfloor\ell/2\rfloor L\leqslant\lfloor\lfloor N/2\rfloor/2\rfloor L=\lfloor N/4\rfloor L$. The consequences follow from $N\geqslant4\lfloor N/4\rfloor$ and $\lfloor N/2\rfloor\geqslant2\lfloor N/4\rfloor$.
+\end{proof}
+
+\begin{theorem}[Hajek 1988, Theorem~1\nv]\label{thm:hajek}
+For the Metropolis annealing chain on a finite connected graph with symmetric neighbourhoods and $T_n\downarrow0$ non-increasing,
+\[
+\lim_{n\to\infty}\mathbb P(X_n\in\Sst)=1\iff\sum_{n\in\mathbb Z_+}e^{-d^*/T_n}=+\infty .
+\]
+\end{theorem}
+
+\begin{corollary}\label{cor:hajeklog}
+For $T_n=\gamma/\log(n+2)$, $\mathbb P(X_n\in\Sst)\to1$ iff $\gamma\geqslant d^*$. The same holds for stage-wise schedules $T_n=\gamma/\log(\lfloor n/L_0\rfloor+2)$ with any stage length $L_0\in\mathbb N$, since $\sum_ne^{-d^*/T_n}=L_0\sum_k(k+2)^{-d^*/\gamma}$.
+\end{corollary}
+Corollary~\ref{cor:changlog} and Theorem~\ref{thm:hajek} together imply $d^*\leqslant NL$; Proposition~\ref{prop:dstarbound} proves the sharper $d^*\leqslant\lfloor N/4\rfloor L$ directly, without Hajek's theorem.
+
+\begin{remark}[Rates; heuristic]\label{rem:rates}
+For $\gamma\geqslant d^*$ the law tracks $\alpha_{T_n}$, and Proposition~\ref{prop:gibbs} suggests $\mathbb P(X_n\notin\Sst)\approx e^{-\Delta/T_n}=(n+2)^{-\Delta/\gamma}$: the best logarithmic rate is $n^{-\Delta/d^*}$, at $\gamma=d^*$. For $\gamma<d^*$, a chain sitting at the bottom of a well of depth $d^*$ leaves it at time $n$ with probability of order $e^{-d^*/T_n}=(n+2)^{-d^*/\gamma}$, which is summable, so it stays trapped forever with positive probability (the ``only if'' half of Theorem~\ref{thm:hajek}). Catoni (1992)\nv{} shows that for a \emph{given} horizon $n$ the best achievable $\mathbb P(X_n\notin\Sst)$ decays like $n^{-1/D}$ up to sub-polynomial factors, and is attained by exponential (geometric) schedules whose parameters depend on $n$.
+\end{remark}
+
+\begin{lemma}\label{lem:exponents}
+If $d^*>0$, then $1/D\geqslant\Delta/d^*$: tuned exponential cooling is never slower, in exponent, than the best logarithmic cooling.
+\end{lemma}
+\begin{proof}
+For $x\notin\Sst$, $\mathrm{dep}(x)\leqslant d^*$ and $H(x)-h_*\geqslant\Delta$, so $D\leqslant d^*/\Delta$.
+\end{proof}
+
+\begin{proposition}[Computing all depths]\label{prop:unionfind}
+Order $\hS$ by increasing $\hat H$ (injective by Lemma~\ref{lem:generic}) and add classes one at a time, maintaining the connected components of the induced subgraph on the classes already added, each labelled by its lowest class. When adding $s$ merges components $C_1,\dots,C_r$ ($r\geqslant2$), give every merged component except the one with the lowest label the value $\hat H(s)-\hat H(\min C_j)$ at its label. Then the labels that receive a value are exactly the non-global local minima, and the value received is their depth.
+\end{proposition}
+\begin{proof}
+\emph{Step 1.} Just before $s$ is added, the components are those of $\{\hat H<\hat H(s)\}$. A class $x$ creates a new component exactly when none of its neighbours is lower, i.e.\ when it is a local minimum, and labels never change except by merging. So labels are local minima, and each local minimum $x$ stays the label of its component until that component merges with one whose label is lower.
+\emph{Step 2.} Let $x$ be a local minimum and let $s$ be the class whose addition first merges the component $C\ni x$ with a component of lower label. For $h<\hat H(s)$, the set reachable from $x$ at height $h$ is contained in $C$ as it stood just before $s$ was added, and all of $C$ lies above $\hat H(x)$, because $x$ is its label. After $s$ is added, a class lower than $x$ is reachable at height $\hat H(s)$. Hence $\mathrm{dep}(x)=\hat H(s)-\hat H(x)$. The global minimum is always the lowest label, so it never receives a value, and every non-global local minimum eventually does, since the graph is connected. By Lemma~\ref{lem:quotient}, reachability in $\hS$ and in $\cS$ coincide up to $\iota$, so the depths are those of $\cS$.
+\end{proof}
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:定义深度、Hajek 临界深度 $d^*$ 与 Catoni 难度 $D$。命题 \ref{prop:dstarbound} 给出初等界 $d^*\leqslant\lfloor N/4\rfloor L$,因此 Chang 常数 $NL$ 至少是 $4d^*$(商链常数至少 $2d^*$)。Hajek 定理(引用)给出对数降温的精确阈值 $\gamma=d^*$;Catoni 的有限时间结果(引用)以 $D$ 刻画最优速率,且 $1/D\geqslant\Delta/d^*$(引理 \ref{lem:exponents})。命题 \ref{prop:unionfind}:按能量排序加并查集,可一次求出所有局部极小的深度。\end{CJK*}
+
+%======================================================================
+\section{Constant temperature and the hitting criterion}
+\begin{proposition}[Constant temperature never converges to $\Sst$]\label{prop:constfinal}
+If $T_n=T>0$ for all $n$, then $\mathbb P_\sigma(X_n\in\Sst)\to\alpha_T(\Sst)<1$ for every $\sigma$.
+\end{proposition}
+\begin{proof}
+$A_T$ is irreducible (the hypercube is connected and $A_T(\sigma,\sigma^i)>0$) and aperiodic ($A_T(\sigma_*,\sigma_*)\geqslant1-e^{-\Delta_1/T}>0$), with stationary law $\alpha_T$ (Proposition~\ref{prop:rev}). Chang's Basic Limit Theorem (1.9) gives the limit, and $\alpha_T(\Sst)<1$ because $\alpha_T$ charges every state.
+\end{proof}
+
+\begin{proposition}[Geometric tail of the hitting time]\label{prop:hit}
+Let $m=\lfloor N/2\rfloor$ and $T^{(j)}=\min\{T_t:(j-1)m\leqslant t<jm\}$. For every schedule and every $\sigma$,
+\[
+\mathbb P_\sigma(\tau_{\Sst}>km)\leqslant\prod_{j=1}^k\bigl(1-p(T^{(j)})\bigr),\qquad p(T)=\bigl(Ne^{L/T}\bigr)^{-m}.
+\]
+In particular, at constant temperature $T$, $\sup_\sigma\mathbb P_\sigma(\tau_{\Sst}>n)\leqslant(1-p(T))^{\lfloor n/m\rfloor}$, and under a non-increasing schedule $\mathbb P_\sigma(\tau_{\Sst}<\infty)=1$ as soon as $\sum_j\exp(-mL/T_{jm-1})=\infty$.
+\end{proposition}
+\begin{proof}
+\emph{Step 1 (one block).} Fix $s\in\mathbb Z_+$ and $x\in\cS$. By Lemma~\ref{lem:quotient}(b), $x$ is within Hamming distance $\ell\leqslant m$ of $\sigma_*$ or of $-\sigma_*$. Following a geodesic during steps $s,\dots,s+\ell-1$ has probability at least $\prod_{t=s}^{s+\ell-1}N^{-1}e^{-L/T_t}$. Hence, on the event $\{X_s=x\}$, the conditional probability of hitting $\Sst$ during $(s,s+m]$ is at least $(N^{-1}e^{-L/T_{\min}})^m$, where $T_{\min}$ is the smallest temperature in the block.
+\emph{Step 2 (Markov property at block ends).} With $\mathcal F^X_{jm}$ as in Lemma~\ref{lem:lump},
+\begin{align*}
+\mathbb P_\sigma(\tau_{\Sst}>(j+1)m)&=\mathbb E_\sigma\Bigl[\mathbf 1_{\{\tau_{\Sst}>jm\}}\,\mathbb P_\sigma\bigl(X_t\notin\Sst,\ jm<t\leqslant(j+1)m\,\big|\,\mathcal F^X_{jm}\bigr)\Bigr]\\
+&\leqslant\bigl(1-p(T^{(j+1)})\bigr)\,\mathbb P_\sigma(\tau_{\Sst}>jm),
+\end{align*}
+since $\{\tau_{\Sst}>jm\}\in\mathcal F^X_{jm}$ and the conditional probability is a function of $X_{jm}$, bounded by Step~1. Induction on $j$ gives the bound.
+\emph{Step 3.} At constant $T$ it is $(1-p(T))^k$ with $k=\lfloor n/m\rfloor$, using that $j\mapsto\mathbb P_\sigma(\tau_{\Sst}>j)$ is non-increasing. For a non-increasing schedule $T^{(j)}=T_{jm-1}$, and $\prod_j(1-p_j)=0$ when $\sum_jp_j=\infty$ (Chang's ``little fact'' in the proof of (2.28)).
+\end{proof}
+
+\begin{remark}[Why the criterion matters]
+Propositions~\ref{prop:constfinal} and~\ref{prop:hit} make the two criteria of an optimiser diverge in kind. At a fixed temperature the final-state failure does not tend to $0$, but the hitting failure tends to $0$ \emph{geometrically fast} in $n$. Under annealing, the final-state failure tends to $0$ at best polynomially in $n$ (Remark~\ref{rem:rates}). For a practitioner who records the best state visited, the cooling part of a schedule therefore has to pay for itself through the quality of the states visited, not through convergence in distribution. This is a quantitative answer to Chang's Exercise [2.15]. The constant $p(T)$ is crude: it ignores the landscape. The sharp rate is the Perron eigenvalue of the killed kernel $Q$ of Lemma~\ref{lem:killed}, computable exactly for moderate $N$.
+\end{remark}
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:常温链的终态概率收敛到 $\alpha_T(\Sst)<1$(命题 \ref{prop:constfinal}),但命中 $\Sst$ 的时间有几何尾(命题 \ref{prop:hit}),同一论证还给出降温链"最终必命中"的充分条件。两种判据因此在本质上分道扬镳:这是对 Chang 习题 [2.15] 的定量回答。\end{CJK*}
+
+%======================================================================
+\section{Simulated tempering}
+\begin{definition}[Marinari--Parisi 1992; Geyer--Thompson 1995\nv]
+Fix $T_1>\dots>T_M$, $\beta_k=1/T_k$, weights $g\in\mathbb R^M$ and $q\in(0,1)$. On $\cS\times\{1,\dots,M\}$, the kernel $K$ does the following from $(\sigma,k)$: with probability $1-q$ a spin move $(\sigma,k)\to(\tau,k)$ with probability $A_{T_k}(\sigma,\tau)$; with probability $q$ a level move, proposing $k'=k\pm1$ with probability $\frac12$ each, rejected if $k'\notin\{1,\dots,M\}$, accepted with probability $1\wedge\exp\bigl(-(\beta_{k'}-\beta_k)H(\sigma)-g_{k'}+g_k\bigr)$.
+\end{definition}
+
+\begin{proposition}\label{prop:st}
+(a) $K$ is reversible with respect to $\pi_g(\sigma,k)\propto\exp(-\beta_kH(\sigma)-g_k)$.
+(b) If $g_k=\log Z(T_k)$ for all $k$, the level marginal of $\pi_g$ is uniform and the conditional law of $\sigma$ given the level $k$ is $\alpha_{T_k}$.
+(c) $K$ is irreducible and aperiodic, so the law of the tempering chain converges to $\pi_g$ from any initial law, and with $m=\lfloor N/2\rfloor$, $\sup_{(\sigma,k)}\mathbb P_{(\sigma,k)}(\tau_{\Sst\times\{1,\dots,M\}}>n)\leqslant\bigl(1-((1-q)N^{-1}e^{-L/T_M})^m\bigr)^{\lfloor n/m\rfloor}$.
+\end{proposition}
+\begin{proof}
+(a) Spin moves: at fixed $k$, $\pi_g(\cdot,k)\propto\alpha_{T_k}$ and Proposition~\ref{prop:rev} applies. Level moves: with $\ell=\log(\pi_g(\sigma,k')/\pi_g(\sigma,k))$, $\pi_g(\sigma,k)\frac q2(1\wedge e^{\ell})=\frac q2\,\pi_g(\sigma,k)\wedge\pi_g(\sigma,k')$, which is symmetric. Rejections are self-loops.
+(b) $\sum_\sigma\pi_g(\sigma,k)\propto Z(T_k)e^{-g_k}=1$, and $\pi_g(\sigma\,|\,k)=e^{-\beta_kH(\sigma)}/Z(T_k)$.
+(c) Spin moves connect $\cS\times\{k\}$; level moves between neighbouring levels have positive probability; $K((\sigma_*,k),(\sigma_*,k))>0$. Chang (1.9) gives convergence. The tail bound is Proposition~\ref{prop:hit} applied to spin moves only, each of probability $\geqslant(1-q)N^{-1}e^{-L/T_k}\geqslant(1-q)N^{-1}e^{-L/T_M}$.
+\end{proof}
+
+\begin{lemma}[Thermodynamic integration, with a bracket]\label{lem:ti}
+For $k<M$, with $\beta_k<\beta_{k+1}$,
+\[
+-(\beta_{k+1}-\beta_k)\,\mathbb E[H(Y_{\beta_k})]\leqslant\log Z(T_{k+1})-\log Z(T_k)\leqslant-(\beta_{k+1}-\beta_k)\,\mathbb E[H(Y_{\beta_{k+1}})].
+\]
+\end{lemma}
+\begin{proof}
+By Proposition~\ref{prop:mono}(i), $\log Z(T_{k+1})-\log Z(T_k)=-\int_{\beta_k}^{\beta_{k+1}}\mathbb E[H(Y_\beta)]\,\dd\beta$, and by (ii) the integrand $-\mathbb E[H(Y_\beta)]$ is increasing in $\beta$.
+\end{proof}
+In practice the ideal weights are unknown. They are initialised by the trapezoidal rule $g_{k+1}-g_k\approx-(\beta_{k+1}-\beta_k)\frac12(\bar E_k+\bar E_{k+1})$, which lies inside the bracket of Lemma~\ref{lem:ti} when the averages $\bar E_k$ are exact. They are then learned by stochastic approximation of SAMC/Wang--Landau type (Liang--Liu--Carroll 2007\nv): after each step at level $k_t$, $g_{k_t}\leftarrow g_{k_t}+\gamma_t$ with $\sum_t\gamma_t=\infty$ and $\sum_t\gamma_t^2<\infty$, which drives the level occupation towards uniform.
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:simulated tempering 把温度变成马尔可夫链的随机坐标;它关于 $\pi_g$ 可逆,取 $g_k=\log Z(T_k)$ 时各温度层被均匀访问(命题 \ref{prop:st})。它是时间齐次链,命中时间同样有几何尾。引理 \ref{lem:ti} 用 $\mathbb E[H]$ 的单调性给出热力学积分的上下界;实际中权重用随机逼近(SAMC)在线学习。\end{CJK*}
+
+%======================================================================
+\section{The continuous relaxation and first-order methods}
+\begin{proposition}[No relaxation gap]\label{prop:relax}
+For $x\in[-1,1]^N$ put $H(x)=-\frac12x{}^{\top}Jx$. Let $\xi$ have independent coordinates on $\{-1,1\}$ with $\mathbb E[\xi_i]=x_i$. Then $\mathbb E[H(\xi)]=H(x)$. Consequently $\min_{[-1,1]^N}H=\min_{\cS}H$, and from any $x$ one obtains deterministically a vertex $\sigma$ with $H(\sigma)\leqslant H(x)$.
+\end{proposition}
+\begin{proof}
+\emph{Step 1.} For $i\neq j$, $\mathbb E[\xi_i\xi_j]=x_ix_j$ by independence; since $J_{ii}=0$ only such terms occur, and $\mathbb E[H(\xi)]=-\sum_{i<j}J_{ij}x_ix_j=H(x)$.
+\emph{Step 2.} $H(x)=\mathbb E[H(\xi)]\geqslant\min_{\cS}H$, and $\cS\subset[-1,1]^N$.
+\emph{Step 3 (conditional expectations).} $H$ is affine in each coordinate, with slope $\partial H/\partial x_i=-h_i(x)$, where $h_i(x)=\sum_jJ_{ij}x_j$ does not involve $x_i$. Replacing $x_i$ by $\mathrm{sign}(h_i(x))$ (by $1$ if $h_i(x)=0$) does not increase $H$; doing so for $i=1,\dots,N$ in turn ends at a vertex.
+\end{proof}
+
+\begin{proposition}[The relaxed landscape has the discrete local minima, and only those]\label{prop:localmin}
+Under the standing assumption, a point $x\in[-1,1]^N$ is a local minimum of $H$ on $[-1,1]^N$ iff $x=\sigma\in\cS$ and $\sigma$ is a 1-flip local minimum ($H(\sigma^i)>H(\sigma)$ for all $i$).
+\end{proposition}
+\begin{proof}
+Let $x$ be a local minimum and $F=\{i:|x_i|<1\}$.
+\emph{Step 1 ($|F|\geqslant2$ is impossible).} The restriction of $H$ to directions $u$ supported in $F$ is a quadratic polynomial, $H(x+tu)=H(x)+t\,\nabla H(x)\cdot u-\frac{t^2}2u{}^{\top}J_{FF}u$. Since $x_F$ is interior, $\nabla_FH(x)=0$. The matrix $J_{FF}$ is symmetric, has zero diagonal and, by Lemma~\ref{lem:generic}(c), is non-zero; its trace is $0$, so it has a positive eigenvalue with eigenvector $u$. Then $H(x+tu)<H(x)$ for small $t\neq0$, a contradiction.
+\emph{Step 2 ($|F|=1$ is impossible).} If $F=\{i\}$, the other coordinates form a vertex $\sigma'$ of the face, and along the edge $H$ is affine in $x_i$ with slope $-h_i(\sigma')$ (with $x_i$ removed), which is non-zero by Lemma~\ref{lem:generic}(b). An interior point of the edge is then not a local minimum.
+\emph{Step 3 (vertices).} So $x=\sigma\in\cS$. Moving coordinate $i$ alone inwards, $H(\sigma-t\sigma_ie_i)-H(\sigma)=t\,\sigma_ih_i(\sigma)$ exactly (affinity), so $\sigma_ih_i(\sigma)\geqslant0$, hence $>0$ by Lemma~\ref{lem:generic}(b). By \eqref{eq:flip} this says $H(\sigma^i)>H(\sigma)$.
+\emph{Step 4 (converse).} Let $\sigma$ be a 1-flip local minimum and $c=\min_i\sigma_ih_i(\sigma)>0$. Admissible displacements are $v$ with $v_i=-\sigma_i|v_i|$, and $H(\sigma+v)-H(\sigma)=\sum_i\sigma_ih_i(\sigma)|v_i|-\frac12v{}^{\top}Jv\geqslant c\,|v|_1-\frac12\lVert J\rVert\,|v|_1^2>0$ for $0<|v|_1<2c/\lVert J\rVert$, where $\lVert J\rVert$ is the spectral norm and we used $|v|_2\leqslant|v|_1$.
+\end{proof}
+
+\begin{remark}[Consequences for first-order methods]\label{rem:fo}
+First-order methods are run on $\theta\in\mathbb R^N$ with $x=\tanh\theta$ and $\nabla_\theta H(\tanh\theta)=-(Jx)\odot(1-x\odot x)$; one gradient costs one matrix--vector product. A critical point of $\theta\mapsto H(\tanh\theta)$ is a critical point of $H$ on the open cube. By Step~1 of Proposition~\ref{prop:localmin} with $F=\{1,\dots,N\}$, every such point is a strict saddle. The Hessian of $\theta\mapsto H(\tanh\theta)$ at such a point is congruent to that of $H$, through the invertible diagonal matrix $\mathrm{diag}(1-x_i^2)$, so it is a strict saddle of the $\theta$-problem too. Gradient descent from a random start converges to a strict saddle with probability $0$ (Lee et al.\ 2016\nv), so almost surely it does not converge to an interior point of the cube. \emph{Heuristically}, its trajectory is then driven to the boundary ($\theta\to\pm\infty$ coordinatewise), and by Proposition~\ref{prop:localmin} the only attracting points there are 1-flip local minima of the discrete problem. On this reading, SGD with momentum, Nesterov's method and Adam without further ingredients are elaborate versions of a single greedy descent from a random point. The ingredient that changes this is weight decay, read as follows.
+\end{remark}
+
+\begin{remark}[Weight decay as an entropic temperature]\label{rem:wd}
+Let $s(x)=-\frac{1+x}2\log\frac{1+x}2-\frac{1-x}2\log\frac{1-x}2$ be the entropy of a $\pm1$ variable with mean $x$, and $F_T(x)=H(x)-T\sum_is(x_i)$ the mean-field free energy of the product measure of Proposition~\ref{prop:relax}. Since $s'(x)=-\operatorname{artanh}x$,
+\[
+\frac{\partial}{\partial\theta_i}\Bigl(-T\,s(\tanh\theta_i)\Bigr)=T\,\theta_i\,(1-x_i^2).
+\]
+The entropic force is a weight decay $T\theta_i$ damped by $(1-x_i^2)$. Moreover, since $-s''(x)=(1-x^2)^{-1}\geqslant1$, the Hessian of $F_T$ on $(-1,1)^N$ is $-J+T\,\mathrm{diag}\bigl((1-x_i^2)^{-1}\bigr)\succeq-J+T\,I_N$. For $T>\lambda_{\max}(J)$, $F_T$ is therefore strictly convex, and, being even, it has the unique minimiser $x=0$: at high temperature the relaxed problem has no saddles at all. (For SK, $\lambda_{\max}(J)\to2$ a.s.\ as $N\to\infty$, the edge of the semicircle law\nv.) Lowering $T$ from above $\lambda_{\max}(J)$ to $0$ is mean-field (deterministic) annealing, and an annealed decay coefficient is its first-order-method cousin. This gives the difference between Adam with $L^2$ penalty and AdamW (Loshchilov--Hutter 2019\nv) a concrete meaning here. In the first, $\lambda\theta$ is added to the gradient and divided by $\hat v_t^{1/2}$, a coordinate-dependent temperature. In AdamW the decay $\theta\leftarrow\theta-\eta\lambda\theta$ is applied uniformly.
+\end{remark}
+
+\paragraph{Update rules (for reference).} With $g_t=\nabla f(\theta_{t-1})$:
+SGD with momentum $b_t=\mu b_{t-1}+g_t$, $\theta_t=\theta_{t-1}-\eta b_t$;
+Nesterov: the same with $g_t$ evaluated at $\theta_{t-1}-\eta\mu b_{t-1}$;
+Adam (Kingma--Ba 2015\nv): $m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$, $v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^{\odot2}$, $\theta_t=\theta_{t-1}-\eta\,\hat m_t/(\hat v_t^{1/2}+\epsilon)$ with $\hat m_t=m_t/(1-\beta_1^t)$, $\hat v_t=v_t/(1-\beta_2^t)$;
+Adam$+L^2$: Adam on $g_t+\lambda\theta_{t-1}$;
+AdamW: the Adam step followed by $\theta_t\leftarrow\theta_t-\eta\lambda\theta_{t-1}$.
+The genetic algorithm (Holland 1975\nv) acts on $\cS$ with tournament selection, uniform crossover and bit-flip mutation. Particle swarm optimisation in constriction form (Clerc--Kennedy 2002\nv) acts on the box with the multilinear objective, and its output is rounded by Proposition~\ref{prop:relax}.
+
+\begin{CJK*}{UTF8}{gbsn}\small\noindent 中文摘要:多线性松弛等于独立 $\pm1$ 变量的期望能量,因此无松弛间隙,舍入即条件期望法(命题 \ref{prop:relax})。命题 \ref{prop:localmin}:几乎必然地,$H$ 在 $[-1,1]^N$ 上的局部极小恰为离散问题的 1-翻转严格局部极小,内部临界点都是严格鞍点。所以不带衰减的一阶方法本质上等于一次贪心下降(注 \ref{rem:fo});权重衰减对应平均场熵温度,逐步退火的衰减相当于确定性(平均场)退火,这也给出了 Adam$+L^2$ 与 AdamW 差别的具体含义(注 \ref{rem:wd})。\end{CJK*}
+
+%======================================================================
+\section{What the theory predicts, and what remains to be measured}
+\begin{enumerate}
+\item \textbf{Constants.} Chang's sufficient constant $NL$ (or $\lfloor N/2\rfloor L$) exceeds Hajek's sharp constant $d^*$ by a factor of at least $4$ (or $2$) on every instance (Proposition~\ref{prop:dstarbound}). An earlier computational run, whose files were lost and which must be reproduced, measured median ratios $rL/d^*$ of about $125$--$170$ for $13\leqslant N\leqslant22$.
+\item \textbf{Logarithmic cooling.} Its threshold is $\gamma=d^*$ (Corollary~\ref{cor:hajeklog}). Below it, trapping; above it, a rate $n^{-\Delta/\gamma}$ at best (heuristic). The exact law (Lemma~\ref{lem:killed}) lets one test both at $N\approx13$ with no Monte Carlo error.
+\item \textbf{Finite horizons.} Tuned exponential schedules should beat logarithmic ones by a margin governed by $(d^*/\Delta)/D\geqslant1$ (Lemma~\ref{lem:exponents}); Proposition~\ref{prop:grad} allows the schedule itself to be optimised by gradient methods.
+\item \textbf{Criteria.} For the hitting criterion, a constant temperature already gives geometric decay (Proposition~\ref{prop:hit}); whether cooling helps at all is an empirical question, and the expected answer depends on $N$.
+\item \textbf{Tempering} inherits the geometric hitting tail at every ladder (Proposition~\ref{prop:st}); its value lies in not having to know the right temperature.
+\item \textbf{First-order methods} reduce to greedy descent unless a decay term plays the role of an entropic temperature (Remarks~\ref{rem:fo}--\ref{rem:wd}).
+\end{enumerate}
+
+\begin{thebibliography}{99}\small
+\bibitem{chang} J.~Chang, \emph{Stochastic Processes}, lecture notes, Yale University (version of February 2, 2007), §1.4--1.5, §2.4--2.7.
+\bibitem{legall} J.-F.~Le Gall, \emph{Measure Theory, Probability, and Stochastic Processes}, GTM 295, Springer (2022), Ch.~13.
+\bibitem{hajek} B.~Hajek, Cooling schedules for optimal annealing, \emph{Math.\ Oper.\ Res.} 13 (1988) 311--329.
+\bibitem{catoni} O.~Catoni, Rough large deviation estimates for simulated annealing: application to exponential schedules, \emph{Ann.\ Probab.} 20 (1992) 1109--1146.
+\bibitem{kirk} S.~Kirkpatrick, C.~D.~Gelatt, M.~P.~Vecchi, Optimization by simulated annealing, \emph{Science} 220 (1983) 671--680.
+\bibitem{gg} S.~Geman, D.~Geman, Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images, \emph{IEEE PAMI} 6 (1984) 721--741.
+\bibitem{sk} D.~Sherrington, S.~Kirkpatrick, Solvable model of a spin-glass, \emph{Phys.\ Rev.\ Lett.} 35 (1975) 1792--1796.
+\bibitem{tal} M.~Talagrand, The Parisi formula, \emph{Ann.\ of Math.} 163 (2006) 221--263.
+\bibitem{pan} D.~Panchenko, \emph{The Sherrington--Kirkpatrick Model}, Springer (2013).
+\bibitem{cr} A.~Crisanti, T.~Rizzo, Analysis of the $\infty$-replica symmetry breaking solution of the Sherrington--Kirkpatrick model, \emph{Phys.\ Rev.\ E} 65 (2002) 046137.
+\bibitem{mp} E.~Marinari, G.~Parisi, Simulated tempering: a new Monte Carlo scheme, \emph{Europhys.\ Lett.} 19 (1992) 451--458.
+\bibitem{gt} C.~J.~Geyer, E.~A.~Thompson, Annealing Markov chain Monte Carlo with applications to ancestral inference, \emph{J.\ Amer.\ Statist.\ Assoc.} 90 (1995) 909--920.
+\bibitem{samc} F.~Liang, C.~Liu, R.~J.~Carroll, Stochastic approximation in Monte Carlo computation, \emph{J.\ Amer.\ Statist.\ Assoc.} 102 (2007) 305--320.
+\bibitem{lee} J.~D.~Lee, M.~Simchowitz, M.~I.~Jordan, B.~Recht, Gradient descent only converges to minimizers, \emph{COLT} (2016).
+\bibitem{adam} D.~P.~Kingma, J.~Ba, Adam: a method for stochastic optimization, \emph{ICLR} (2015).
+\bibitem{adamw} I.~Loshchilov, F.~Hutter, Decoupled weight decay regularization, \emph{ICLR} (2019).
+\bibitem{pso} M.~Clerc, J.~Kennedy, The particle swarm --- explosion, stability, and convergence in a multidimensional complex space, \emph{IEEE Trans.\ Evol.\ Comput.} 6 (2002) 58--73.
+\bibitem{ga} J.~H.~Holland, \emph{Adaptation in Natural and Artificial Systems}, University of Michigan Press (1975).
+\end{thebibliography}
+\end{document}
