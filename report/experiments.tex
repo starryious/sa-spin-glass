@@ -1,0 +1,105 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{CJKutf8}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.6em}
+\emergencystretch=3em
+
+\newcommand{\cS}{\mathcal S}
+\newcommand{\Sst}{\cS_*}
+\newcommand{\Sc}{\cS\setminus\Sst}
+\newcommand{\nv}{\textsuperscript{\textcolor{gray}{[nv]}}}
+\newcommand{\Th}[1]{[T,~#1]}
+
+\title{Simulated annealing on the Sherrington--Kirkpatrick spin glass\\[4pt]\large Experiments: cooling schedules, simulated tempering,\\and a comparison with genetic, swarm and first-order methods}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{CJK*}{UTF8}{gbsn}
+\noindent\textbf{中文摘要.}\;
+本报告是项目的实验部分,与理论笔记 \texttt{theory/theory.pdf}(下文记作 [T])配套。在 $N=13$ 的实例上,退火链的分布、命中时间分布及其对每级温度的梯度均被精确计算(无 Monte Carlo 误差)。主要发现:
+(1) 对数降温的阈值确实在 Hajek 的 $\gamma=d^*$;Chang 的 $rL$ 比它大约两个数量级,按此退火等同于随机游走;
+(2) 固定预算下,按预算调参的线性/几何/Lundy--Mees/自适应降温优于对数降温,优势大小与 Catoni 指数比 $(d^*/\Delta)/D$ 相关;用 Adam 对精确失败概率求梯度学出的降温曲线再好 4.5\%;
+(3) 按"历史最优(命中时间)"判据,小规模下最优策略是常温,失败概率指数衰减,与 [T, 命题 6.2] 一致——这是对 Chang 习题 [2.15] 的回答;
+(4) simulated tempering 在 $N=13$ 上不如选对的常温,但能为选错温度兜底;在 $N=256$ 的长时间运行中是所有方法里最好的;
+(5) 大 $N$ 外推的基态能量与 Parisi 值 $-0.7632$ 相差约 0.25\%;
+(6) 按实际运算量等预算比较,SA/ST 最好;遗传算法与粒子群不胜于"随机重启+贪心下降";SGD/Nesterov/Adam 只有加上退火的权重衰减(熵温度)才有竞争力,且耦合 $L^2$ 的 Adam 优于 AdamW——与 [T, 命题 8.2、注 8.4] 的分析一致。
+\end{CJK*}
+
+\medskip
+\noindent\textbf{Conventions.} Definitions, notation and proofs are in the theory note \texttt{theory/theory.pdf}, cited as [T]: for instance \Th{Prop.~6.2} is Proposition~6.2 there. Notation follows the user's probability charter. Results from outside the core library are marked \nv{} (not verified against the local library). All numbers below come from the scripts in \texttt{experiments/}. Seeds are fixed, so every number is reproducible.
+
+\tableofcontents
+
+%======================================================================
+\section{What is measured}
+The cost function is the SK Hamiltonian $H(\sigma)=-N^{-1/2}\sum_{i<j}g_{ij}\sigma_i\sigma_j$ on $\cS=\{-1,1\}^N$, with i.i.d.\ $\mathcal N_1(0,1)$ couplings, fixed (quenched) once drawn. The annealing chain uses Chang's Metropolis kernel $A_T$ with single-spin-flip proposals and a schedule $(T_n)_{n\in\mathbb Z_+}$ \Th{§2}. An optimiser is judged by one of two criteria:
+\[
+\text{(final)}\quad\mathbb P(X_n\notin\Sst),\qquad\qquad\text{(hit)}\quad\mathbb P(\tau_{\Sst}>n),\quad\tau_{\Sst}=\inf\{n\in\mathbb Z_+:X_n\in\Sst\}.
+\]
+The first is the quantity in Chang's and Hajek's theorems; the second is what an optimiser that records the best state visited delivers.
+
+\paragraph{Exact computation.} For $N\leqslant14$ both criteria are computed exactly as matrix products on the quotient space $\cS/\{\pm1\}$ \Th{Lemmas~3.1--3.3}, and so is their gradient with respect to every stage temperature \Th{Prop.~3.4}. A schedule is piecewise constant: stage $k\in\mathbb Z_+$ runs $L$ proposals at temperature $T_k$, with $L=N$ unless stated otherwise. The depths, Hajek's critical depth $d^*$, Catoni's difficulty $D$ and the gap $\Delta$ are computed exactly by the union--find sweep of \Th{Prop.~5.7}. Chang's constant is $rL$ with $r=N$ \Th{Thm~4.2}.
+
+\paragraph{The main instance.} $N=13$, seed $35$, so that $\cS/\{\pm1\}$ has $4096$ states. It was chosen from a survey of 200 seeds, with $d^*$ at about the 70th percentile and a rich landscape: 16 local minima, $d^*=1.047$, $\Delta=0.587$, $D=1.757$, $L=7.17$, $rL=93.2\approx89\,d^*$. Its deepest non-global minimum $x^\dagger$ lies $0.596$ above the ground state. Section~\ref{sec:robust} checks that the conclusions hold on 20 fresh instances.
+
+%======================================================================
+\section{The landscape as $N$ grows}\label{sec:e0}
+\input{tab_landscape.tex}
+\noindent Table~\ref{tab:e0} gives the median ratio $rL/d^*$: it rises from about $75$ at $N=6$ to $125$--$170$ for $N\geqslant13$. That is far above the factor of at least $4$ that is guaranteed on every instance by \Th{Prop.~5.2}. The number of local minima grows exponentially.
+
+%======================================================================
+\section{Exact study of annealing at $N=13$}\label{sec:exact}
+\input{sec_e1.tex}
+\input{sec_e2.tex}
+\input{sec_e3.tex}
+\input{sec_e7.tex}
+
+%======================================================================
+\section{Simulated tempering}\label{sec:st}
+\input{sec_st.tex}
+
+%======================================================================
+\section{Large $N$}\label{sec:large}
+\input{sec_large.tex}
+
+%======================================================================
+\section{Annealing versus genetic, swarm and first-order methods}\label{sec:compare}
+\input{sec_compare.tex}
+
+%======================================================================
+\section{Conclusions: an answer to Exercise [2.15]}
+\input{sec_conclusion.tex}
+
+\appendix
+\section{Validation of the code}\label{app:valid}
+\input{sec_validation.tex}
+
+\section{Reproducibility}
+\texttt{src/} holds the model, the exact evolution, the Monte Carlo code, the schedules and the baselines. \texttt{experiments/} holds one script per experiment; \texttt{run\_all.sh} runs them in order, about $2.5$\,h on 4 cores. \texttt{validate.py} writes Appendix~\ref{app:valid}, and \texttt{make\_figures.py} regenerates every figure and table from \texttt{results/*.json}.
+
+\begin{thebibliography}{99}\small
+\bibitem{T} Theory note of this project, \texttt{theory/theory.pdf}.
+\bibitem{chang} J.~Chang, \emph{Stochastic Processes}, lecture notes, Yale University (2007), §2.4--2.7.
+\bibitem{hajek} B.~Hajek, Cooling schedules for optimal annealing, \emph{Math.\ Oper.\ Res.} 13 (1988) 311--329.
+\bibitem{catoni} O.~Catoni, Rough large deviation estimates for simulated annealing: application to exponential schedules, \emph{Ann.\ Probab.} 20 (1992) 1109--1146.
+\bibitem{kirk} S.~Kirkpatrick, C.~D.~Gelatt, M.~P.~Vecchi, Optimization by simulated annealing, \emph{Science} 220 (1983) 671--680.
+\bibitem{lm} M.~Lundy, A.~Mees, Convergence of an annealing algorithm, \emph{Math.\ Programming} 34 (1986) 111--124.
+\bibitem{avl} E.~Aarts, P.~van Laarhoven, A new polynomial-time cooling schedule, \emph{Proc.\ ICCAD} (1985) 206--208.
+\bibitem{mp} E.~Marinari, G.~Parisi, Simulated tempering: a new Monte Carlo scheme, \emph{Europhys.\ Lett.} 19 (1992) 451--458.
+\bibitem{samc} F.~Liang, C.~Liu, R.~J.~Carroll, Stochastic approximation in Monte Carlo computation, \emph{J.\ Amer.\ Statist.\ Assoc.} 102 (2007) 305--320.
+\bibitem{cr} A.~Crisanti, T.~Rizzo, Analysis of the $\infty$-replica symmetry breaking solution of the Sherrington--Kirkpatrick model, \emph{Phys.\ Rev.\ E} 65 (2002) 046137.
+\bibitem{bkm} J.-P.~Bouchaud, F.~Krzakala, O.~C.~Martin, Energy exponents and corrections to scaling in Ising spin glasses, \emph{Phys.\ Rev.\ B} 68 (2003) 224404.
+\bibitem{adam} D.~P.~Kingma, J.~Ba, Adam: a method for stochastic optimization, \emph{ICLR} (2015).
+\bibitem{adamw} I.~Loshchilov, F.~Hutter, Decoupled weight decay regularization, \emph{ICLR} (2019).
+\bibitem{pso} M.~Clerc, J.~Kennedy, The particle swarm --- explosion, stability, and convergence in a multidimensional complex space, \emph{IEEE Trans.\ Evol.\ Comput.} 6 (2002) 58--73.
+\bibitem{ga} J.~H.~Holland, \emph{Adaptation in Natural and Artificial Systems}, University of Michigan Press (1975).
+\end{thebibliography}
+\end{document}

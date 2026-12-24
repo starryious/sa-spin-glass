@@ -1,0 +1,13 @@
+\subsection{Logarithmic schedules: Hajek's threshold and Chang's condition}
+Figure~\ref{fig:e1} shows the exact $\mathbb P(X_n\notin\Sst)$ for $T_k=\gamma/\log(k+2)$, $L=13$ proposals per stage, up to $n=1.3\times10^6$ proposals, from the uniform law and from $\delta_{x^\dagger}$. Theory predicts convergence iff $\gamma\geqslant d^*$ (Hajek\nv; \Th{Cor.~5.4}); Chang's theorem guarantees it for $\gamma\geqslant rL$ \Th{Cor.~4.3}.
+
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{../figures/e1_log_schedules.pdf}
+\caption{Exact final-state failure under logarithmic cooling. Dotted (left): equilibrium value $\alpha_{T_n}(\Sc)$ for $\gamma=d^*$; for $\gamma=2d^*$ it coincides with the solid curve. Dashed: reference slope $-\Delta/d^*$.}\label{fig:e1}\end{figure}
+
+\begin{itemize}
+\item \textbf{$\gamma<d^*$: trapping.} For $\gamma=d^*/4$ the failure probability freezes at $0.548$ from the uniform start and at $0.980$ from $x^\dagger$, although $\alpha_{T_n}(\Sc)\approx10^{-11}$ at the end. For $\gamma=d^*/2$ it still decreases, but the last-decade slope is $-0.004$ (from $x^\dagger$), consistent with a positive limit: the escape probabilities $(n+2)^{-d^*/\gamma}$ are summable \Th{Rem.~5.5}.
+\item \textbf{$\gamma=d^*$: convergence, and the fastest.} The failure is $2.1\times10^{-2}$ at $n=1.3\times10^6$. The local slope ($-0.44$ over the last decade) is still drifting towards the predicted $-\Delta/d^*=-0.56$. The chain lags the equilibrium curve (dotted) by a factor $\approx3.4$: cooling at the critical rate is \emph{not} quasi-static.
+\item \textbf{$\gamma>d^*$: convergence, but too hot.} For $\gamma=2d^*$ the law sits on the equilibrium curve and decays like $(n+2)^{-\Delta/\gamma}$ (measured slope $-0.264$ against the predicted $-0.280$). It ends $8.6$ times worse than $\gamma=d^*$.
+\item \textbf{Chang's $\gamma=rL$.} Here $T_n\geqslant93.2/\log(10^5)\approx8$ throughout, so the chain is a random walk and the failure stays at $0.9994$, close to its value $1-2/2^{13}=0.9998$ under the uniform law. The theorem is true, but its constant is useless here. Even the halved constant $\lfloor N/2\rfloor L=43.0$ of \Th{Cor.~4.4} is $41$ times $d^*$.
+\item For $\gamma\geqslant d^*$, the two initial laws give identical curves after $n\approx10^4$: the chain forgets its start (weak ergodicity, Chang §2.6). For $\gamma<d^*$ it does not.
+\end{itemize}

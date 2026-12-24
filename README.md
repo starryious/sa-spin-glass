@@ -11,8 +11,47 @@ Chang's own examples are the travelling salesman problem and Geman–Geman image
 ## Status
 
 - [x] **Theory**: [`theory/theory.pdf`](theory/theory.pdf), source [`theory/theory.tex`](theory/theory.tex).
-- [ ] **Experiments**: exact-law study at N ≈ 13, large-N Monte Carlo, and the equal-cost comparison.
-  These are to be rebuilt; the files of an earlier run were lost.
+- [x] **Code**: [`src/`](src) (model, exact law, Monte Carlo, baselines) and [`experiments/`](experiments).
+- [x] **Experiments**: [`report/experiments.pdf`](report/experiments.pdf); raw results in [`results/`](results).
+
+## Layout
+```
+theory/        theory note (LaTeX + PDF) and numerical cross-checks of its propositions
+src/sk.py      SK instances, quotient by σ ↦ -σ, exact landscape (d*, rL, D, gap) by union–find
+src/exact.py   exact law and hitting-time evolution, adjoint gradient, exact simulated tempering
+src/mc.py      numba Monte Carlo: annealing, adaptive annealing, tempering (SAMC weights), descent
+src/schedules.py   constant, logarithmic, geometric, linear, Lundy–Mees
+src/baselines.py   GA, PSO, SGD+momentum, Nesterov, Adam, Adam+L2, AdamW; multilinear rounding
+experiments/   e0 … e7, validate.py, make_figures.py, run_all.sh
+results/       JSON outputs and logs        figures/   PDF figures        report/   experiment report
+```
+
+## Reproduce
+```bash
+pip install numpy scipy matplotlib numba
+cd experiments && ./run_all.sh          # about 2.5 h on 4 cores; commits and pushes results as it goes
+python3 validate.py && python3 make_figures.py
+cd ../report && latexmk -pdf experiments.tex
+```
+
+## Main experimental findings
+1. **Hajek vs Chang.** The threshold for `T_k = γ / log(k+2)` is Hajek's critical depth `d*`, computed exactly.
+   Below it the chain is trapped; at `γ = d*/4`, 98% of chains started in the deepest well never escape.
+   Chang's sufficient constant `rL` is 125–170 × `d*` for N = 13…22, so annealing with it is a random walk.
+2. **Fixed budget.** Horizon-tuned schedules (linear, geometric, Lundy–Mees, adaptive) beat logarithmic cooling.
+   - The size of the gain follows Catoni's exponent ratio `(d*/Δ)/D`.
+   - The finite-horizon optimal `γ` is ≈ `d*` (median ratio 0.96 over 20 instances).
+   - A free-form schedule learned by Adam on the exact gradient improves the best family by 4.5%.
+3. **The criterion decides everything** (Chang's Exercise [2.15]).
+   For the best state seen, the optimal schedule at N = 13 is a *constant* temperature.
+   At n = 39 000 its failure is `10^-63`, against `0.06` for the best final-state annealing.
+4. **Simulated tempering** loses to a well-chosen constant T at N = 13, but caps the loss when T is chosen badly.
+   At N = 256 it is the best method on long runs.
+5. **Equal measured cost at N = 256.**
+   - SA and simulated tempering beat everything else.
+   - GA and PSO do no better than random restarts + descent.
+   - SGD+momentum, Nesterov and Adam compete only once an annealed weight decay acts as an entropic temperature, and there coupled L2 inside Adam beats AdamW.
+6. **Parisi constant.** The annealed ground-state energy extrapolates to `-0.7613 ± 0.0008`, against Parisi's `-0.7632`.
 
 ## The theory note in brief
 

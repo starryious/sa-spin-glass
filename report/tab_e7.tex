@@ -1,0 +1,12 @@
+\begin{table}[h]\centering\small
+\begin{tabular}{lrr|lrr}\toprule
+\multicolumn{3}{c|}{final criterion} & \multicolumn{3}{c}{hit criterion}\\
+family & geo-mean ratio & wins & family & geo-mean ratio & wins\\\midrule
+logarithmic & 5.70 & 2 & constant & 1.01 & 18\\
+linear & 1.14 & 15 & logarithmic & 8.58 & 0\\
+Lundy--Mees & 2.00 & 3 & linear & 2.19 & 2\\
+geometric & 1.37 & 0 & Lundy--Mees & 2.38 & 0\\
+ & & & geometric & 2.31 & 0\\
+ & & & tempering & 6.39e+03 & 0\\
+\bottomrule\end{tabular}
+\caption{20 random instances ($N=12$, $n=300\cdot12$). For each instance, the failure probability of each optimised family is divided by the best one; the table gives the geometric mean of that ratio over instances ($1$ = always best) and the number of instances won. Families are optimised on a $10\times10$ log-grid only (no refinement); in the hitting columns the two-parameter families cannot represent $T_0=T_f$ exactly, which explains their ratios $\approx2$ against constant temperature.}\label{tab:e7}\end{table}

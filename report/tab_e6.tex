@@ -1,0 +1,16 @@
+\begin{table}[h]\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrrrrr}\toprule
+& \multicolumn{2}{c}{$B=100$} & \multicolumn{2}{c}{$B=1000$} & \multicolumn{2}{c}{$B=10000$} & \multicolumn{2}{c}{at $B=10^4$}\\
+method & $e$ & excess & $e$ & excess & $e$ & excess & cost$/B$ & s/run\\\midrule
+SA & -0.7322 & 5.2 (1.2) & -0.7363 & 1.1 (0.3) & -0.7370 & 0.3 (0.2) & 0.98 & 1.85\\
+ST & -0.7321 & 5.3 (1.1) & -0.7369 & 0.5 (0.3) & -0.7374 & 0.0 (0.0) & 0.99 & 1.09\\
+MSD & -0.7156 & 21.7 (2.5) & -0.7294 & 8.0 (0.7) & -0.7356 & 1.8 (0.4) & 1.00 & 0.32\\
+Adam+L2 & -0.7033 & 34.0 (1.9) & -0.7311 & 6.3 (1.1) & -0.7364 & 1.0 (0.1) & 1.00 & 0.23\\
+AdamW & -0.6669 & 70.4 (2.5) & -0.7113 & 26.0 (3.0) & -0.7311 & 6.2 (0.8) & 1.00 & 0.19\\
+Adam & -0.6642 & 73.1 (3.0) & -0.6877 & 49.7 (1.4) & -0.7014 & 35.9 (1.6) & 1.00 & 0.22\\
+SGD+Nesterov & -0.6742 & 63.2 (3.7) & -0.6949 & 42.5 (3.8) & -0.7079 & 29.4 (2.7) & 1.00 & 0.26\\
+SGD+momentum & -0.6710 & 66.3 (4.4) & -0.6881 & 49.3 (4.7) & -0.7051 & 32.2 (2.9) & 1.00 & 0.19\\
+PSO & -0.6617 & 75.6 (5.0) & -0.6671 & 70.3 (5.3) & -0.6727 & 64.7 (4.0) & 1.00 & 0.06\\
+GA & -0.6648 & 72.6 (3.7) & -0.6601 & 77.3 (3.1) & -0.6689 & 68.5 (4.3) & 1.00 & 0.21\\
+\bottomrule\end{tabular}}
+\caption{$N=256$, equal measured cost. $e$: mean best $H/N$ over 8 test instances $\times$ 4 seeds; excess: $10^3\times(e-e_{\rm best})$ with $e_{\rm best}$ the best value ever found on that instance, paired standard error in brackets. Lower is better.}\label{tab:e6}\end{table}

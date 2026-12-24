@@ -1,0 +1,7 @@
+\begin{itemize}
+\item Depths from the union--find sweep agree with a bottleneck-Dijkstra search on 20 instances with $N=10$ (68 local minima; maximal discrepancy $0$).
+\item Exact evolution at constant $T=0.7$ for $2.6\times10^4$ steps reaches $\alpha_T$ (on $\hat{\mathcal S}$) within total variation $2.2\times10^{-14}$; total mass is conserved to $4.4\times10^{-14}$.
+\item The adjoint gradient (theory note, Proposition~3.4) matches central finite differences (both criteria, three stages, $K=40$) to relative error $2.6\times10^{-7}$.
+\item Exact simulated tempering with $g_m=\log Z(T_m)$ converges to $\pi_g$ (theory note, Proposition~7.2) within total variation $1.7\times10^{-13}$; the level marginal is uniform to $5.9\times10^{-14}$.
+\item The Monte Carlo annealer ($4\times10^4$ runs, geometric schedule $2\to0.1$, 60 stages) gives final failure $0.4395\pm0.0025$ against the exact $0.4426$, and hitting failure $0.1640\pm0.0019$ against the exact $0.1654$.
+\end{itemize}

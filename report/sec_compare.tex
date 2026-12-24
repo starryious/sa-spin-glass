@@ -1,0 +1,40 @@
+\subsection{Setting}
+Genetic algorithms act on $\cS$ directly. Particle swarms and first-order methods act on the multilinear relaxation $H(x)=-\frac12x{}^{\top}Jx$ on $[-1,1]^N$. That relaxation has no gap, and any $x$ is rounded to a vertex at least as good by conditional expectations \Th{Prop.~8.1}. First-order methods run on $\theta\in\mathbb R^N$, $x=\tanh\theta$, with update rules as in \Th{§8}.
+
+Two theoretical facts frame the results. First, almost surely the relaxed landscape has exactly the discrete 1-flip local minima as local minima, and every interior critical point is a strict saddle \Th{Prop.~8.2}. Without further ingredients a first-order method is therefore expected to behave like one greedy descent from a random point \Th{Rem.~8.3}. Second, weight decay is a cousin of the entropic term of mean-field annealing \Th{Rem.~8.4}. For Adam$+L^2$ and AdamW the decay coefficient is annealed linearly to $0$ over each run.
+
+\paragraph{Cost.} The unit is $N^2$ elementary operations, \emph{counted as spent}:
+\begin{itemize}
+\item an energy evaluation or a gradient $Jx$ costs $1$;
+\item a Metropolis proposal costs $1/N^2$, since it reads one local field;
+\item an accepted flip costs $1/N$, since it updates the $N$ local fields;
+\item computing the initial fields costs $1$.
+\end{itemize}
+Annealing at low temperature rejects most proposals, so a sweep costs much less than one unit: between $0.05$ and $0.15$ units at $N=256$, depending on the schedule. (An earlier version of this experiment charged one unit per sweep. That over-charged annealing by a factor between $7$ and $20$, and the multi-start descent baseline below is what exposed it.) Each method receives the same budget $B$ and returns the best vertex it found. The same final 1-flip descent (cost $<1$ unit, not charged) is applied to the output of every vertex-producing method.
+
+\paragraph{Methods.}
+\begin{itemize}
+\item \textbf{SA}: one run with a geometric schedule $(T_0,T_f)$. The number of sweeps is calibrated on the tuning instance so that the measured cost is $\approx B$.
+\item \textbf{ST}: geometric ladder $(T_{\max},T_{\min},M)$, SAMC weights, $q=0.1$. The chain runs until its measured cost reaches $B$.
+\item \textbf{MSD} (multi-start descent): a uniform random vertex, then 1-flip descent to a local minimum, repeated until the budget is spent. It is to annealing what ``$T=0$ with restarts'' is to ``$T>0$''.
+\item \textbf{GA} (Holland 1975\nv): population $P$ (capped at $B/4$), tournament selection (size 3), uniform crossover (rate $0.9$), bit-flip mutation (rate $p_m$), elitism 2.
+\item \textbf{PSO} (constriction form, Clerc--Kennedy 2002\nv): runs on the box with the multilinear objective, with $w=0.7298$, $c_1=c_2=1.496$, swarm size $S$ capped at $B/4$ and velocity clamp $v_{\max}$; the global best is rounded by \Th{Prop.~8.1}.
+\item \textbf{SGD+momentum}, \textbf{SGD+Nesterov} ($\mu=0.9$), \textbf{Adam}, \textbf{Adam$+L^2$}, \textbf{AdamW}: these restart from $\theta\sim\mathcal N_N(0,0.01\,I_N)$ every \texttt{restart} iterations and keep the best rounded vertex. The gradient is exact, so ``SGD'' carries no sampling noise: the comparison is about update geometry (momentum, look-ahead, diagonal preconditioning, decay), not stochasticity.
+\end{itemize}
+Hyper-parameters of \emph{every} method are tuned by grid search on a separate instance (seed $1000$), then frozen. Results are on 8 test instances $\times$ 4 seeds.
+
+\subsection{Results}
+\input{tab_e6.tex}
+\begin{figure}[h]\centering\includegraphics[width=0.85\linewidth]{../figures/e6_compare.pdf}
+\caption{$N=256$, equal measured cost: excess best energy per spin over the best value ever found on each instance (mean over 8 instances; values below $5\times10^{-5}$ are drawn at the axis).}\label{fig:e6}\end{figure}
+\input{tab_e6kw.tex}
+
+\begin{enumerate}
+\item \textbf{Markov chain methods win at every budget.} At $B=100$, SA and ST are tied (excess $5.2$ and $5.3$, in units of $10^{-3}$ per spin), four times better than the next method. At $B=10^4$, tempering found the best known value of every instance in every one of its 32 runs, and SA is $0.3\pm0.2$ behind. The ordering SA $\approx$ ST $\ll$ rest holds at all three budgets.
+\item \textbf{Multi-start descent is the baseline to beat, and most methods do not beat it.} A 1-flip descent costs about $1.7$ units at $N=256$, so $B=10^4$ buys about $5900$ restarts. MSD's excess falls from $21.7$ to $1.8$. Among the remaining methods only Adam$+L^2$ overtakes it, and only for $B\geqslant1000$.
+\item \textbf{Weight decay is what makes the first-order methods work, and coupled decay works better than decoupled decay.} Without decay, Adam, SGD+momentum and SGD+Nesterov stall at excess $29$--$36$ at $B=10^4$. This is what \Th{Prop.~8.2, Rem.~8.3} predicts: the relaxation buys nothing over a random quench. With annealed decay the picture changes completely. AdamW reaches $6.2$ and Adam$+L^2$ reaches $1.0\pm0.1$, better than MSD and within a factor $3$ of SA. The decay holds $x=\tanh\theta$ near the centre of the cube, where for a large decay the relaxed objective is convex \Th{Rem.~8.4}, while the spins ``negotiate''. Coupled $L^2$ beats decoupled decay here, the opposite of the ranking that motivates AdamW in deep learning. A plausible explanation, not proved: in Adam$+L^2$ the decay $\lambda\theta_i$ is divided by $\hat v_i^{1/2}$, so spins with weak local fields (small gradients) are pulled back to $0$ \emph{more} strongly, which is the right bias here, since a spin with a weak field should stay undecided longest. AdamW's uniform decay loses this per-spin temperature. The ranking of the two is therefore a property of the problem, not of the optimisers.
+\item \textbf{Nesterov vs.\ heavy ball vs.\ Adam without decay.} The differences are small (excess $29$--$36$ at $B=10^4$). Nesterov's look-ahead is slightly better than plain momentum and than Adam. All three prefer short restarts of $50$ iterations: the useful work is done in the first few dozen steps, after which the trajectory is committed.
+\item \textbf{GA and PSO do not beat a random quench.} Their polished outputs ($e\approx-0.66$ to $-0.67$) are at the level of one random state followed by descent (mean $-0.666$ over 2000 quenches on each of the 8 test instances; \texttt{e6b\_quench\_baseline.py}), and they barely improve with budget. Both spend a full $O(N^2)$ evaluation per candidate, while descent exploits the $O(N)$ cost of a flip. Uniform crossover of two good SK configurations destroys the correlations that made them good: a configuration is only defined up to the global flip, and its low-energy structure is spread over all $\binom N2$ couplings. PSO's continuous dynamics on the box suffers in the same way as plain gradient methods, without the gradient. Making either competitive would require local search inside the loop (a memetic algorithm), at which point it becomes multi-start descent with extra steps.
+\end{enumerate}
+
+\paragraph{Operations versus seconds.} The operation count is implementation-independent; wall-clock time is not, and here the two currencies disagree by a constant factor. A Metropolis step pays for a random number, an exponential and a branch, in a scalar compiled loop, while the gradient methods spend their budget in BLAS matrix--vector products, which run at a much higher rate per operation. At $B=10^4$ one SA run takes $1.85$\,s and one Adam$+L^2$ run $0.23$\,s (Table~\ref{tab:e6}; one core of a cloud container). At comparable \emph{time}, SA at $B=10^3$ ($0.14$\,s, $e=-0.7363$) and Adam$+L^2$ at $B=10^4$ ($0.23$\,s, $e=-0.7364$) reach the same energy, while tempering at $B=10^3$ ($0.10$\,s, $e=-0.7369$) is ahead of both. The verdict ``Markov chains first'' therefore survives the change of currency for tempering. For annealing against well-regularised Adam, it depends on what is counted.

@@ -1,0 +1,13 @@
+\begin{table}[h]\centering\scriptsize
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrrr}\toprule
+& \multicolumn{2}{c}{$K=100$ sweeps} & \multicolumn{2}{c}{$K=1000$ sweeps} & \multicolumn{2}{c}{$K=10000$ sweeps}\\
+schedule & $e$ & excess & $e$ & excess & $e$ & excess\\\midrule
+constant $T$ & -0.7116 & 25.7 $\pm$ 2.2 & -0.7254 & 12.0 $\pm$ 1.9 & -0.7353 & 2.1 $\pm$ 0.8\\
+logarithmic $\gamma/\log(k+2)$ & -0.7157 & 21.6 $\pm$ 1.7 & -0.7297 & 7.6 $\pm$ 1.1 & -0.7364 & 0.9 $\pm$ 0.3\\
+linear & -0.7219 & 15.4 $\pm$ 1.7 & -0.7341 & 3.3 $\pm$ 1.1 & -0.7362 & 1.2 $\pm$ 0.3\\
+Lundy--Mees & -0.7197 & 17.6 $\pm$ 1.5 & -0.7314 & 5.9 $\pm$ 1.3 & -0.7358 & 1.6 $\pm$ 0.9\\
+adaptive & -0.7143 & 23.1 $\pm$ 0.6 & -0.7342 & 3.2 $\pm$ 1.0 & -0.7354 & 2.0 $\pm$ 0.5\\
+geometric & -0.7202 & 17.2 $\pm$ 1.7 & -0.7340 & 3.4 $\pm$ 0.8 & -0.7357 & 1.6 $\pm$ 0.6\\
+simulated tempering & -0.7148 & 22.6 $\pm$ 1.6 & -0.7347 & 2.7 $\pm$ 0.6 & -0.7373 & 0.1 $\pm$ 0.1\\
+\bottomrule\end{tabular}}
+\caption{$N=256$, 8 test instances $\times$ 8 runs. $e$: mean best energy per spin. Excess: $10^3\times$ (mean best energy per spin $-$ best energy per spin ever found on that instance), averaged over instances, $\pm$ one standard error of this \emph{paired} difference. Parameters tuned on a separate instance.}\label{tab:e5a}\end{table}

@@ -1,0 +1,15 @@
+\begin{table}[h]\centering\scriptsize
+\resizebox{\linewidth}{!}{\begin{tabular}{llll}\toprule
+method & $B=100$ & $B=1000$ & $B=10000$\\\midrule
+SA & $T_0$=0.8, $T_f$=0.05, sweeps=1400 & $T_0$=0.8, $T_f$=0.1, sweeps=14561 & $T_0$=0.8, $T_f$=0.05, sweeps=188721\\
+ST & $T_{\min}$=0.2, $T_{\max}$=1.6, $M$=64, sweeps=309 & $T_{\min}$=0.2, $T_{\max}$=1.6, $M$=64, sweeps=1455 & $T_{\min}$=0.2, $T_{\max}$=1.6, $M$=16, sweeps=13971\\
+MSD & -- & -- & --\\
+Adam+L2 & $\eta$=0.05, restart=200, $\lambda$=1 & $\eta$=0.05, restart=200, $\lambda$=3 & $\eta$=0.05, restart=200, $\lambda$=1\\
+AdamW & $\eta$=0.05, restart=50, $\lambda$=3 & $\eta$=0.05, restart=1000, $\lambda$=3 & $\eta$=0.05, restart=1000, $\lambda$=3\\
+Adam & $\eta$=0.01, restart=50 & $\eta$=0.01, restart=50 & $\eta$=0.05, restart=50\\
+SGD+Nesterov & $\eta$=0.03, restart=50 & $\eta$=0.1, restart=50 & $\eta$=0.03, restart=50\\
+SGD+momentum & $\eta$=0.1, restart=50 & $\eta$=0.3, restart=50 & $\eta$=0.1, restart=50\\
+PSO & S=16, $v_{\max}$=1 & S=16, $v_{\max}$=0.5 & S=16, $v_{\max}$=0.5\\
+GA & P=32, $p_mN$=1 & P=32, $p_mN$=3 & P=128, $p_mN$=0.5\\
+\bottomrule\end{tabular}}
+\caption{Hyper-parameters selected on the tuning instance. For SA the number of sweeps is calibrated to the budget; for ST it is the pilot-length parameter (the chain stops when the budget is spent). GA population and PSO swarm are capped at $B/4$.}\label{tab:e6kw}\end{table}

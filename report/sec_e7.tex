@@ -1,0 +1,13 @@
+\subsection{Robustness over instances}\label{sec:robust}
+Is the main instance typical? Twenty fresh instances ($N=12$, seeds $0$--$19$) were each solved exactly at a single horizon $n=300\times12=3600$. Every family was optimised on a log-grid: $40$ points for one-parameter families and $10\times10$ for two-parameter ones. Ideal tempering was optimised over $36$ ladders ($q=0.1$). The adaptive family was dropped to save time.
+
+\input{tab_e7.tex}
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{../figures/e7_gamma_vs_dstar.pdf}
+\caption{Twenty instances. Left: the finite-horizon optimal logarithmic constant against Hajek's $d^*$. Right: how much worse the best logarithmic schedule is than the best tuned family (linear, Lundy--Mees or geometric), against the ratio of the two theoretical exponents $1/D$ and $\Delta/d^*$.}\label{fig:e7}\end{figure}
+
+\begin{itemize}
+\item \textbf{Final criterion.} Linear cooling wins on $15$ of $20$ instances and is never far from the best (geometric-mean ratio $1.14$). Geometric cooling is second ($1.37$). The logarithmic family is the worst ($5.70$), although it wins twice.
+\item \textbf{When does logarithmic cooling lose?} The heuristic rates are $n^{-\Delta/d^*}$ for the best logarithmic schedule and $n^{-1/D}$ for tuned exponential ones, with $(d^*/\Delta)/D\geqslant1$ \Th{Rem.~5.5, Lemma~5.6}. The ratio of the attained failures follows this exponent ratio (Figure~\ref{fig:e7}, right; Spearman rank correlation $0.68$). When the exponent ratio is below $1.3$, the two families are within a factor $1.6$ of each other. When it exceeds $3$, logarithmic cooling loses a factor between $5$ and $600$. The main instance has ratio $(1.047/0.587)/1.757=1.02$: the regime where all families are close, which is what Section~\ref{sec:exact} observed.
+\item \textbf{Optimal $\gamma$ versus $d^*$.} On $17$ of $20$ instances the finite-horizon optimal $\gamma$ lies in $[0.6\,d^*,1.8\,d^*]$, with median $\gamma/d^*=0.96$ (Figure~\ref{fig:e7}, left). In the three exceptions it is far below $d^*$ ($\gamma/d^*\leqslant0.24$): at this horizon an immediate quench beats any logarithmic cooling. Hajek's constant is thus not only the asymptotic threshold but, on most instances, a good \emph{finite-time} choice within the logarithmic family. Chang's $rL$ never is.
+\item \textbf{Hitting criterion.} Constant temperature wins on $18$ of $20$ instances. The two-parameter families win the other two by grid accident, and are otherwise penalised by the grid. Ideal tempering never wins: it loses a factor between $17$ and $1.1\times10^{12}$, with median $1.6\times10^3$, confirming Section~\ref{sec:st} at $N=12$--$13$.
+\end{itemize}
